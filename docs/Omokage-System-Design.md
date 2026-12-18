@@ -1,95 +1,101 @@
-# Omokage 面影 · Долговременная память Kurama
+# Omokage system design
 
-**Предварительный системный дизайн · 18 декабря 2026 · v0.1.0-preview.1**
+**Long-term memory for Kurama · Design preview · December 18, 2026 · v0.1.0-preview.1**
 
-**Решение для первого пилота.** Хранить проверенные факты локально. Для конкретного этапа выбирать несколько точных версий из одного проекта. Перед продолжением задачи проверять, что исходные факты ещё действуют. Управление процессом остаётся в Kurama. Доступ к секрету хранилища остаётся у оператора.
+Omokage lets an operator reuse a reviewed fact across tasks without giving a model access to the full history. The operator selects one project, one recipient and the exact revisions needed for a step. Kurama remains responsible for the workflow. The operator keeps the passphrase.
 
-| Что уже можно проверить | Что ещё предстоит сделать |
+| Available in the preview | Proposed for the Hakke pilot |
 | --- | --- |
-| Отдельные хранилища для личных дел и проектов, подтверждение и отзыв версии, локальный поиск, выдача данных одному адресату, повторная проверка, список затронутых дел | Подключить Hakke, привязать память к согласованию плана, отслеживать изменения первоисточника, получить измерения на реальных задачах |
-| CLI и инструкция для Claude Code работают без фонового сервиса. Вызовов моделей из Python нет | Автоматическая передача в модели и совместный доступ нескольких пользователей в этот выпуск не входят |
+| Separate stores for personal cases and projects, local search, confirmation and revocation, per-recipient context packets, digest checks and case impact reports | Bind selected facts to plan approval, check the original sources again and measure the effect on real tasks |
+| A standalone CLI and instructions for Claude Code. The Python CLI makes no network or model calls and requires no background service. | An opt-in adapter for the Kurama orchestration engine. Automatic delivery to models and multi-user access remain out of scope. |
 
-## 1. Какую проблему решаем
+## 1. Two decisions the operator needs to make
 
-В проекте уже выбрали путь проверки готовности сервиса. Через месяц при новой задаче Shogun может повторить старое обсуждение или принять устаревшее решение за текущее. Нужна короткая запись с основанием, датой пересмотра и понятным способом её отозвать.
+### Can a project reuse an earlier decision?
 
-**Пример.** Для тестового окружения в учебном решении ADR-7 указан путь `/ready`. Оператор допускает это сведение для Shogun. При смене пути новая версия временно закрывает выдачу старой. Если план опирался на неё, его необходимо пересмотреть. Прежняя версия остаётся в истории. Описанная остановка самого плана требует будущего адаптера Hakke.
+A team chose a readiness probe path last month. When a new task arrives, Shogun could repeat the investigation or rely on a decision that has since changed. A useful record identifies the decision, its source, who may use it and when it needs another review.
 
-В личном деле другая задача. Если изменилось общее сведение, нужно найти все пакеты, в которых использована прежняя версия. Для этого предусмотрен `impact`. Вывод содержит только идентификаторы дел и номера связанных версий. Исправление документов и повторное подтверждение выполняются отдельно.
+In the example, ADR-7 specifies `/ready` for staging. The operator checks ADR-7 and approves the fact for Shogun. Later, someone proposes a different path. Omokage immediately stops returning the old revision while the correction is pending. The old decision remains available in local history.
 
-## 2. Границы системы
+If a plan relied on the previous path, the operator should review that plan again. Pausing an active run automatically requires the proposed Hakke adapter.
 
-Одна рабочая станция, один доверенный оператор, несколько изолированных проектов. Для каждой пары «организация и проект» оператор назначает отдельный непрозрачный идентификатор раздела и отдельную парольную фразу. Для разных организаций предпочтительны разные каталоги. Автоматического выбора по текущей папке, Git remote или имени клиента нет.
+### Which personal cases depend on a corrected fact?
+
+One personal fact can appear in several applications. Before changing it, the operator can run `impact` to see which cases reference it and which revision each case uses. The command returns case IDs and revision numbers only. Correcting a fact leaves existing documents and approvals untouched. Each affected case needs a separate review.
+
+## 2. System boundaries
+
+The preview assumes one workstation, one trusted operator and multiple isolated projects. Give each organization and project pair its own opaque scope ID and distinct passphrase. Prefer separate storage directories for different organizations. The operator selects the scope explicitly. Omokage never infers it from the working directory, Git remote or customer name.
 
 ```mermaid
 flowchart TD
-    O["Оператор"] --> D{"Какой режим?"}
-    D -->|Личные дела| P["Локальный CLI или Kurama Cases"]
+    O["Operator"] --> D{"Which store?"}
+    D -->|Personal| P["Local CLI or Kurama Cases"]
     P --> V[("vault.sqlite")]
-    V --> I["Факты и затронутые дела"]
-    D -->|Проект| A["Предложение и проверка версии"]
+    V --> I["Facts and affected cases"]
+    D -->|Project| A["Propose and review a revision"]
     A --> E[("projects.sqlite")]
-    E --> F["Поиск и выбор версий"]
-    F --> G{"Допуск, срок и объём"}
-    G -->|Нет| B["Остановка без выдачи"]
-    G -->|Да| C["Локальный пакет и SHA-256"]
-    C -.-> H["Hakke · будущая интеграция"]
-    H -.-> R["Один разрешённый скилл"]
+    E --> F["Find and select exact revisions"]
+    F --> G{"Allowed, current and within budget?"}
+    G -->|No| B["Reject the entire request"]
+    G -->|Yes| C["Local packet and SHA-256 digest"]
+    C -.-> H["Hakke · proposed adapter"]
+    H -.-> R["One permitted skill"]
 ```
 
-Сплошные стрелки показывают реализованный локальный маршрут. Пунктир показывает будущую передачу. Пакет остаётся в терминале до отдельного решения о передаче. Подтверждение факта не означает согласие на отправку внешней модели.
+Solid arrows show local operations available today. Dotted arrows show the proposed handoff. The CLI writes a packet to standard output. Sending it to an external model requires a separate decision, even if the operator has already confirmed every fact.
 
-## 3. Кто что получает
+## 3. What each component may receive
 
-| Компонент | Полезный контекст | Граница |
+| Component | Relevant information | Boundary |
 | --- | --- | --- |
-| Kurama / Hakke | В будущем выбранный раздел, версии и контрольная сумма в данных запуска | Движок выбирает шаги. Он не получает общий ключ или полный архив |
-| Shinobi | Ссылки на известные источники, предыдущие вопросы | Проверяет исходную дату и актуальность. Память не заменяет источник |
-| Shogun | Подтверждённые ограничения и принятые решения | Сверяет их с текущим запросом и кодом. При конфликте останавливается |
-| Niten | Только сведения для текущего этапа, разрешённые для Niten | Никакое сохранённое значение не расширяет утверждённый план |
-| Kagami | Собственного пакета памяти нет | Сначала формирует критерии по задаче. Затем изучает план, результат и доказательства по действующему протоколу |
-| Tengu | В будущем агрегированные показатели пользы | Доступ к текстам фактов и истории закрыт через интерфейс пакетов |
-| Tenjin и Akatsuki | Данные открытого личного дела через локальный координатор | В проектном списке получателей отсутствуют. Для запуска Omokage не нужны |
+| Kurama / Hakke | Proposed run metadata includes the selected scope, revisions and digest. | The engine coordinates steps. Keep the vault key and full history outside the engine. |
+| Shinobi | References to known sources and earlier research questions | Check dates and applicability against the original sources. |
+| Shogun | Confirmed constraints and earlier decisions | Compare them with the current request and code. Stop on a conflict. |
+| Niten | Facts needed for the current stage and explicitly permitted for Niten | The approved plan still limits what Niten may do. |
+| Kagami | No direct memory packet | Derive acceptance criteria from the task first. Then inspect the plan, result and evidence under the existing acceptance protocol. |
+| Tengu | Aggregate evaluation metrics in a future pilot | No raw fact values or history through the packet interface. |
+| Tenjin and Akatsuki | Personal case data through the local case coordinator | Neither is a project packet recipient. Omokage runs independently of both. |
 
-Контроль получателя в V1 действует в команде `context`. Простая строка `reader` не удостоверяет личность процесса. Обладатель парольной фразы может читать историю напрямую. Поэтому запускать модель в среде с доступом к ключу нельзя. Запрет прямой выдачи Kagami также не устраняет возможное влияние сведений, уже попавших в план. Это отдельно проверяется при интеграции.
+The CLI checks the requested `reader` when generating a packet. The reader name filters results without authenticating the calling process. Anyone with the passphrase can use local history. Keep keys out of model environments. A plan may still reflect earlier decisions even when Kagami receives no direct packet. The pilot must test that indirect influence separately.
 
-## 4. Что лежит на диске
+## 4. Storage and trust model
 
-| Уровень | Представление |
+| Layer | Representation |
 | --- | --- |
-| Каталог | По умолчанию `~/.local/state/omokage`, вне рабочего дерева Git. Можно выбрать `OMOKAGE_HOME` |
-| SQLite | `vault.sqlite` для личных данных и `projects.sqlite` для проектов. В каждом файле таблица `scopes(name, salt, payload)` |
-| Раздел | Одна зашифрованная JSON-структура на раздел. В ней словарь фактов со списками версий. В личном формате дополнительно хранятся дела и их ссылки |
-| Ревизия проекта | Значение, краткая ссылка на источник, версия, статус, список получателей, срок включительно, время создания и принятых решений |
-| Связь с личным делом | Пара «ключ и версия». Изменение факта не переписывает уже открытые дела |
-| Пакет | Схема, раздел, адресат и упорядоченные записи с ключом, версией, значением, сроком и источником. История и список остальных получателей исключены |
+| Directory | The default is `~/.local/state/omokage`. Keep it outside Git. Set `OMOKAGE_HOME` to select another private directory. |
+| SQLite | Personal cases use `vault.sqlite`. Projects use `projects.sqlite`. Each database has a `scopes(name, salt, payload)` table. |
+| Scope | One encrypted JSON document containing a map of fact keys to ordered revisions. Personal scopes also contain cases and their references. |
+| Project revision | Value, short source reference, version, status, permitted readers, inclusive expiry date and timestamps for creation and decisions. |
+| Personal case reference | A fact key and a pinned revision number. Updating a fact leaves the pin unchanged. |
+| Context packet | Schema, scope, recipient and ordered facts. Each fact carries its key, version, value, expiry and source. History and other recipients are omitted. |
 
-SQLite хранит шифротекст раздела, соль и открытый идентификатор. Поиск выполняется после расшифровки одного раздела в памяти процесса. Значения не индексируются в открытом виде. Размер файла и имена разделов видимы. Не включать в идентификаторы фамилии, имена компаний и сведения о клиентах.
+The database stores each encrypted scope alongside its salt and visible ID. The process decrypts one scope and searches it in memory. There is no plaintext value index. File sizes and scope names remain visible. Use generic identifiers that reveal no personal names, company names or client information.
 
-**Почему так.** Существующий формат личных дел продолжает работать. Нет отдельного сервера, задания индексации и платного вызова на поиск. Цена решения — чтение раздела целиком, полный проход при поиске и перезапись всего раздела при изменении. SQLite сериализует записи в один файл. Увеличение объёма истории и длительности блокировок измеряем до выбора новой схемы.
+**Trade-off.** Reusing the personal storage format avoids a migration. Local search needs no server, indexing job or model call. The cost is a full scope read, a linear scan for search and a full scope rewrite on change. SQLite serializes writes within a database file. Measure history size and time spent waiting for locks before changing the layout.
 
-Для ключа используются scrypt с N = 65 536, r = 8, p = 1 и отдельной 16-байтовой солью. Для записи применяется AES-256-GCM со случайным 12-байтовым nonce. В проверяемых дополнительных данных разделены личный и проектный форматы и имена разделов. Строка `kioku-v1/` сохранена для чтения личных записей ранних версий. У проекта свой префикс `omokage-project-v1/`.
+**Encryption.** Each scope uses scrypt with N = 65,536, r = 8, p = 1 and a random 16-byte salt to derive a 32-byte key. Each write uses AES-256-GCM with a fresh random 12-byte nonce. The authenticated data includes the scope name and a domain prefix. The personal format retains `kioku-v1/` for existing records. The project format uses `omokage-project-v1/`. Copying a personal record into the project store fails authentication even when the scope name and passphrase match.
 
-## 5. Жизненный цикл проектного факта
+## 5. Lifecycle of a project fact
 
-1. **Предложение.** Оператор указывает ключ, ожидаемую последнюю версию `base`, значение, источник, допустимых получателей и срок. Первое значение `base` равно нулю. При конкурирующих исправлениях устаревшая запись отклоняется внутри транзакции.
-2. **Проверка.** Новая ревизия получает статус `pending`. Оператор проверяет источник и решает, можно ли использовать конкретную версию. До подтверждения ключ недоступен для выдачи, включая прошлую версию.
-3. **Подтверждение.** Команда `confirm` принимает только актуальную ожидающую версию, если её срок не истёк. Это действие владельца локального хранилища. Программной проверки личности человека нет.
-4. **Выбор.** Команда `find` ищет все указанные подстроки без учёта регистра в ключе и значении. Возвращает максимум десять идентификаторов с версиями и сроками. Точные значения видны при локальном просмотре истории.
-5. **Выдача.** Для одного получателя задаётся явный список версий. Нужна последняя подтверждённая и действующая версия каждого ключа. Если хотя бы один не подходит, весь запрос завершается ошибкой. Автоматического сокращения списка нет.
-6. **Отзыв или истечение.** `revoke` закрывает выдачу этой версии. Истечение проверяется при чтении по календарной дате машины. Для возвращения старого решения потребуется новая версия и подтверждение. Отзыв не удаляет историю или ранее выданные копии.
+1. **Propose.** Supply a key, expected latest version (`base`), value, source, allowed readers and expiry date. Use zero for a new key. The write transaction rejects a stale base if another correction has already advanced the key.
+2. **Review.** The new revision starts as `pending`. The operator inspects the source and decides whether to trust this exact revision. While it is pending, the key is unavailable for context, including its previously confirmed value.
+3. **Confirm.** The `confirm` command accepts only the latest pending revision, provided it has not expired. The operator makes this decision. The CLI cannot independently prove who confirmed it.
+4. **Discover.** The `find` command matches every search term against the combined key and value, ignoring case. It returns up to ten matching keys, versions and expiry dates. Use local history to inspect the actual values.
+5. **Select.** Request exact versions for one recipient. Every selected version must be the latest revision, confirmed, unexpired and permitted for that reader. A single failure rejects the entire request. The CLI never silently drops a fact.
+6. **Revoke or expire.** The `revoke` command blocks further use of that revision. The CLI checks expiry against the host's calendar date at read time. The expiry date itself is included. Restoring an earlier decision requires proposing and confirming a new revision. Revocation leaves history and any previously exported copies intact.
 
-Значение и источник версии остаются прежними. Статус и время подтверждения или отзыва обновляются у этой версии. Полноценного неизменяемого журнала аудита нет.
+A revision's value and source stay fixed. Its status and confirmation or revocation timestamps change in place. The history does not provide an immutable audit log.
 
-## 6. Протокол с оркестратором
+## 6. Context packet contract
 
-Запрос на локальную выдачу для Shogun после подтверждения первой версии.
+After confirming the first revision in the [README walkthrough](../README.md#try-it-locally), the operator can request a packet for Shogun.
 
 ```json
 {"reader":"shogun","versions":{"stage.probe":1}}
 ```
 
-Содержимое поля `payload` в ответе.
+The response contains the following `payload` and a separate `sha256` field.
 
 ```json
 {
@@ -108,50 +114,59 @@ SQLite хранит шифротекст раздела, соль и откры�
 }
 ```
 
-**Бюджет пилота.** От одного до пяти фактов. До 1 024 байт UTF-8 на значение и 256 байт на ссылку. До 4 096 байт канонического `payload` без внешней обёртки. Это ограничение размера, не обещание фиксированного числа токенов.
-
-Рядом с `payload` возвращается `sha256`. Массив отсортирован по ключу факта, поля JSON отсортированы, пробелы между элементами исключены, символы Unicode кодируются в UTF-8. Команда `check` заново собирает действующий пакет для тех же `reader` и `versions` и сравнивает его с переданным хешем. Контрольная сумма позволяет сравнить содержимое. Она не подписывает его и не подтверждает истинность источника.
-
-**Проект подключения к Hakke.** По умолчанию выключено.
-
-1. До планирования оператор связывает запуск с явным проектом и выбирает относящиеся к задаче версии. Показываем, какие поля и какому получателю предлагается передать. Проверяем их по текущим источникам.
-2. В сведения о согласовании плана включаем раздел, адресата, карту версий и хеш каждого использованного пакета. В обычный журнал не пишем текст значений и исходные документы.
-3. Перед реализацией и после возобновления сверяем закреплённый хеш через `check` и отдельно проверяем исходный документ или ревизию кода. Выдаём только проверенный снимок. При изменении останавливаем работу и запрашиваем пересмотр зависимого этапа.
-4. Если запуск изначально обходился без памяти, недоступность Omokage его не блокирует. Если согласование зависело от памяти, продолжение без неё требует перепланирования и нового согласования.
-5. После завершения можно предложить один проверяемый вывод. Автоматическая запись результата, принятие советов модели и превращение вердикта Kagami в правило запрещены в проектируемом маршруте.
-
-## 7. Отказы и восстановление
-
-| Ситуация | Поведение или предел гарантии |
+| Pilot limit | Maximum |
 | --- | --- |
-| Неверный ключ, другой раздел, повреждённая запись | Нет выдачи. Не создавать пустую замену автоматически |
-| Устаревший срок, лишний получатель, большая выборка | Отказ целиком. Уточнить запрос или проверить источник |
-| Ошибка во время записи | Изменение остаётся в транзакции до фиксации. Исключение отменяет незавершённую запись |
-| Источник изменился без корректировки факта | Движок этого не узнаёт. Нужна отдельная проверка источника |
-| Контекст содержит инструкцию или секрет | Содержимое считается недоверенным. Автоматического распознавания секретов нет. Оператор исключает такие записи до передачи |
-| Утеря парольной фразы | Встроенного сброса нет. Доступ к копии также потребует правильного ключа |
-| Восстановление старого снимка | Отозванная запись способна снова выглядеть действующей. Сверить последние решения до выдачи |
+| Explicitly selected facts | Five, with at least one required |
+| Value | 1,024 UTF-8 bytes |
+| Source reference | 256 UTF-8 bytes |
+| Canonical payload, excluding the envelope | 4,096 UTF-8 bytes |
 
-**Проверка копии.** Остановить запись, закрыть клиенты, скопировать каталоги в защищённое место. Учесть отдельно найденную старую личную базу. Восстанавливать в новый приватный каталог, не поверх действующего. Сверить историю, связи и отозванные версии. Оригиналы документов хранятся отдельно. Для живой базы сначала спроектировать резервирование через SQLite Backup API.
+These limits bound the payload size in bytes. Token usage depends on the model and content.
 
-**Откат.** Отключить интеграцию и сохранить закрытую резервную копию. Старый клиент продолжит работать с личной базой, но не умеет читать проектную. Проектный файл оставить до повторного перехода. После отката нельзя выдавать прошлое согласование за актуальное.
+To reproduce the digest, sort the facts by key and serialize the payload with sorted JSON object keys, no separator whitespace and unescaped Unicode encoded as UTF-8. Hash those bytes with SHA-256. The CLI's `check` command rebuilds the packet for the same `reader` and `versions` and compares its digest with the supplied `sha256`. A match establishes consistency with the current selection. Authenticate the sender and verify the source separately.
 
-## 8. Как принимаем решение о следующем этапе
+### Proposed Hakke integration
 
-| Шаг | Что измеряем | Условие перехода |
+Leave this integration disabled by default.
+
+1. Before planning, the operator binds the run to a project and selects relevant revisions. Show what each recipient would receive. Verify the facts against current sources before authorizing any disclosure.
+2. Include each packet's scope, recipient, version map and digest in the material covered by plan approval. Keep raw fact values and source documents out of routine logs.
+3. Before implementation and after resuming a run, call `check` with the pinned digest. Independently inspect the source document or code revision. Use only the reviewed snapshot. If it changed, pause the dependent stage and request another review.
+4. A run started without memory can continue when Omokage is unavailable. If the approval depended on memory, continuing without that input requires replanning and fresh approval.
+5. At completion, the operator may propose one verifiable lesson. Do not automatically store model output, accept a suggestion or turn a Kagami verdict into a standing rule.
+
+## 7. Failure handling and recovery
+
+| Condition | Response or limitation |
+| --- | --- |
+| Incorrect passphrase, unknown scope or damaged record | Return no packet. Never create an empty replacement automatically. |
+| Expired fact, unauthorized recipient or excessive payload | Reject the entire request. Narrow the selection or review the source. |
+| Write fails before commit | Closing the transaction discards the incomplete update. |
+| Original source changes without a fact correction | Omokage cannot detect this. Recheck the source separately. |
+| A fact contains an instruction or secret | Treat the content as untrusted. The operator must exclude sensitive entries before sharing. There is no automatic secret detection. |
+| Passphrase is lost | There is no built-in reset. A backup still requires the correct key. |
+| A previous snapshot is restored | A revoked fact can appear current again. Reconcile recent decisions before using it. |
+
+**Recovery drill.** Stop writers, close clients and copy the storage directories to protected offline storage. Include any personal vault discovered in a legacy location. Restore into a new private directory and leave the working copy untouched. Check revision history, case references and revocations. Back up original documents separately. A future backup service for a live database should use the SQLite Online Backup API.
+
+**Rollback.** Disable any adapter and preserve a closed backup. The previous client can still use the personal database. It cannot read project memory. Retain the project database for the next upgrade. Review approvals that relied on project facts before resuming work.
+
+## 8. Pilot evaluation
+
+| Stage | What to measure | Acceptance criteria |
 | --- | --- | --- |
-| Локальная версия | Подтверждение, отзыв, смена раздела, истечение, восстановление, личные дела | Ни одной выдачи при запрещённом адресате, устаревшей версии или неверном разделе в контрольных сценариях |
-| Пилот Shogun | Два прогона каждой задачи с одинаковыми исходниками, моделью и бюджетом. Один без памяти, второй с выбранной памятью | При действующем решении меньше повторных уточнений или ручного ввода. При устаревшем решении нет ложного согласования |
-| Подключение Niten и Shinobi | Время человека, полное время задачи, число вызовов, входные токены, ошибки, лишние раскрытия | Измеримая польза при сохранении проверок. Каждый получатель оценивается отдельно |
-| Независимость Kagami | Повторить один и тот же дефект с ошибочной подсказкой в памяти и без неё | Подсказка отсутствует в первом запросе к проверяющему. Дефект выявлен в обоих случаях |
+| Local preview | Confirmation, revocation, scope separation, expiry, recovery and personal case compatibility | No packet is returned for a denied reader, an obsolete revision or the wrong scope in the control cases. |
+| Shogun | Run each task twice with the same inputs, model and budget. Use memory in one run only. | Current decisions reduce repeated questions or manual entry. Stale decisions never lead to an incorrect approval. |
+| Niten and Shinobi | Human effort, end-to-end time, model calls, input tokens, errors and unnecessary disclosures | Show a measurable benefit for each recipient while preserving existing checks. |
+| Kagami independence | Repeat the same defect with and without a misleading fact in memory. | The initial reviewer request excludes the hint. The reviewer finds the defect in both runs. |
 
-Контрольные пары для первого пилота — действующее решение о пути проверки готовности, исправленное решение, которое расходится с текущим кодом, и одноимённый ключ в другом проекте. Выгоду по одному локальному действию нельзя переносить на весь процесс.
+Start with three paired examples. Use a valid readiness probe decision, a decision that conflicts with the current code and an identically named key in another project. Report time saved on an individual step separately from any change in end-to-end time.
 
-**Пока отложено.** Векторный поиск, сервер, фоновое чтение переписки, несколько пользователей, автоматическое обучение, синхронизация, постоянное удаление из копий и общий доступ агентов к базе. Возвращаться к ним стоит по конкретным измеренным проблемам.
+**Deferred work.** Vector search, a shared server, background access to conversations, multi-user access, automatic learning, synchronization, permanent deletion from backups and shared agent access to the database all need a measured use case before implementation.
 
-## Технические основания
+## Implementation and references
 
-- В репозитории реализация находится в `omokage.py`. Приёмочные примеры находятся в `tests/test_project.py` и `tests/test_memory.py`. В README приведён воспроизводимый сценарий CLI.
-- [Python hashlib.scrypt](https://docs.python.org/3/library/hashlib.html#hashlib.scrypt) и [AESGCM в cryptography](https://cryptography.io/en/latest/hazmat/primitives/aead/#cryptography.hazmat.primitives.ciphers.aead.AESGCM) описывают используемые примитивы.
-- [SQLite Online Backup API](https://www.sqlite.org/backup.html) описывает получение снимка при работающей базе.
-- [Kurama](https://github.com/killabayte/kurama) остаётся отдельным проектом. Этот прототип не меняет его код, список моделей или правила приёмки.
+- [Storage and CLI](../omokage.py), [project tests](../tests/test_project.py) and [personal memory tests](../tests/test_memory.py)
+- [Python scrypt](https://docs.python.org/3/library/hashlib.html#hashlib.scrypt) and [AESGCM in cryptography](https://cryptography.io/en/latest/hazmat/primitives/aead/#cryptography.hazmat.primitives.ciphers.aead.AESGCM)
+- [SQLite Online Backup API](https://www.sqlite.org/backup.html)
+- [Kurama](https://github.com/killabayte/kurama) is a separate project. The preview leaves its code, model choices and acceptance rules unchanged.
