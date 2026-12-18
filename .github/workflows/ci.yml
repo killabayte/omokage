@@ -1,0 +1,71 @@
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.9", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - run: python -m pip install -r requirements.txt
+      - run: make test
+      - run: node --check site/guide.js
+
+  family:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: omokage
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -r omokage/requirements.txt
+      - uses: actions/checkout@v4
+        with:
+          repository: killabayte/shogun
+          ref: 56a8d50adc83f91d43aa68376ce98f175c9f5ded
+          path: shogun
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: killabayte/niten
+          ref: 487955e76aec07a822ab9725843bf2d74940df67
+          path: niten
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: killabayte/shinobi
+          ref: 1f40ce67b15d03b7ed413cf5f037e811b6a9a601
+          path: shinobi
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: killabayte/kagami
+          ref: df777ff8ce228e199939106be5a08761d5866857
+          path: kagami
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: killabayte/kurama
+          # KURAMA_PIN
+          ref: 947e3adb64d7ab5e682eebc9030b52bec95cbfcb
+          path: kurama
+          persist-credentials: false
+      - name: Run Kurama's suite against this checkout; a skipped memory test fails
+        working-directory: omokage
+        run: |
+          set -o pipefail
+          make test-callers 2>&1 | tee callers.log
+          ! grep -q "skipped" callers.log

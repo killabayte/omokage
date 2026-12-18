@@ -5,38 +5,12 @@ from unittest.mock import patch
 import omokage as k
 
 class Vault(unittest.TestCase):
-    def test_vault_selection_after_rename(self):
-        with tempfile.TemporaryDirectory() as folder, patch.dict(os.environ, {"HOME":folder}, clear=True):
-            base = Path(folder)/".local/state"
-            current, previous, legacy = base/"omokage", base/"kuebiko", base/"kioku"
-            self.assertEqual(k.vault_home(), current)
-            previous.mkdir(mode=0o700, parents=True)
-            (previous/"vault.sqlite").touch()
-            self.assertEqual(k.vault_home(), previous)
-            legacy.mkdir(mode=0o700, parents=True)
-            (legacy/"vault.sqlite").touch()
-            with self.assertRaisesRegex(ValueError, "OMOKAGE_HOME"):
+    def test_vault_location(self):
+        with patch.dict(os.environ, {"HOME":"/home/example"}, clear=True):
+            self.assertEqual(k.vault_home(), Path("/home/example/.local/state/omokage"))
+            os.environ["OMOKAGE_HOME"] = ""
+            with self.assertRaises(ValueError):
                 k.vault_home()
-            (previous/"vault.sqlite").unlink()
-            self.assertEqual(k.vault_home(), legacy)
-            current.mkdir(mode=0o700)
-            (current/"vault.sqlite").touch()
-            with self.assertRaisesRegex(ValueError, "OMOKAGE_HOME"):
-                k.vault_home()
-            os.environ["KIOKU_HOME"] = str(legacy)
-            self.assertEqual(k.vault_home(), legacy)
-            os.environ["KUEBIKO_HOME"] = str(previous)
-            self.assertEqual(k.vault_home(), previous)
-            os.environ["OMOKAGE_HOME"] = str(current)
-            self.assertEqual(k.vault_home(), current)
-
-    def test_legacy_key_descriptor(self):
-        with tempfile.TemporaryFile() as key:
-            key.write(b"synthetic-password\n")
-            for name in ("KIOKU_KEY_FD", "KUEBIKO_KEY_FD", "OMOKAGE_KEY_FD"):
-                key.seek(0)
-                with patch.dict(os.environ, {name:str(key.fileno())}, clear=True):
-                    self.assertEqual(k.password(), b"synthetic-password")
 
     def test_encrypted(self):
         with tempfile.TemporaryDirectory() as folder,patch.dict(os.environ,OMOKAGE_HOME=folder):

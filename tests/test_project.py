@@ -186,6 +186,8 @@ class Storage(unittest.TestCase):
             return json.loads(proc.stdout)
 
     def test_end_to_end_and_refusals(self):
+        self.assertEqual(subprocess.check_output([sys.executable, m.__file__, "--version"], text=True),
+                         "Omokage 1.0.0\n")
         self.cli("init")
         self.cli("propose", dict(SAMPLE, expires="2099-12-31"))
         self.cli("confirm", PIN)

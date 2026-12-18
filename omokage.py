@@ -12,6 +12,7 @@ import sys
 
 from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+from cryptography.hazmat.primitives.kdf.scrypt import Scrypt
 
 
 class MemoryInputError(ValueError):
@@ -22,17 +23,8 @@ def stamp():
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
-def setting(suffix):
-    """Prefer current settings and retain both earlier names for existing users."""
-    for prefix in ("OMOKAGE", "KUEBIKO", "KIOKU"):
-        key = f"{prefix}_{suffix}"
-        if key in os.environ:
-            return os.environ[key]
-    return None
-
-
 def password():
-    fd = setting("KEY_FD")
+    fd = os.environ.get("OMOKAGE_KEY_FD")
     if fd:
         if int(fd) < 3:
             raise MemoryInputError("Use a separate passphrase descriptor >= 3")
@@ -59,34 +51,23 @@ def text(value):
     return value.strip()
 
 
-def vault_home(*, project=False):
-    configured = setting("HOME")
-    if configured is not None:
-        if not configured:
-            raise MemoryInputError("Specify a nonempty vault directory")
-        return Path(configured).expanduser()
-    base = Path.home()/".local/state"
-    locations = [base/name for name in ("omokage", "kuebiko", "kioku")]
-    if project:
-        return locations[0]
-    existing = [path for path in locations if os.path.lexists(path/"vault.sqlite")]
-    if len(existing) > 1:
-        raise MemoryInputError("Multiple vaults found. Select one with OMOKAGE_HOME")
-    return existing[0] if existing else locations[0]
+def vault_home():
+    home = os.environ.get("OMOKAGE_HOME", "~/.local/state/omokage")
+    if not home:
+        raise MemoryInputError("Specify a nonempty vault directory")
+    return Path(home).expanduser()
 
 
 @contextmanager
 def vault(scope, secret, initialize=False, *, project=False, readonly=False):
     """Serialize updates. Only ciphertext and opaque scope names reach SQLite."""
     label(scope)
-    home = vault_home(project=project)
+    home = vault_home()
     if initialize:
         home.mkdir(mode=0o700, parents=True, exist_ok=True)
-    if home.is_symlink() or home.stat().st_mode & 0o077 or home.stat().st_uid != os.getuid():
+    if home.stat().st_mode & 0o077 or home.stat().st_uid != os.getuid():
         raise MemoryInputError("OMOKAGE_HOME must be a private directory you own (0700)")
     db = home/("projects.sqlite" if project else "vault.sqlite")
-    if db.is_symlink():
-        raise MemoryInputError("Refusing linked database")
     mode = "ro" if readonly else ("rwc" if initialize else "rw")
     conn = sqlite3.connect(db.absolute().as_uri() + "?mode=" + mode, uri=True,
                            timeout=10, isolation_level=None)
@@ -98,9 +79,9 @@ def vault(scope, secret, initialize=False, *, project=False, readonly=False):
         if bool(row) == initialize:
             raise MemoryInputError("Scope already exists" if row else "Unknown scope. Initialize it first.")
         salt = row[0] if row else os.urandom(16)
-        key = hashlib.scrypt(secret, salt=salt, n=2**16, dklen=32, r=8, p=1, maxmem=128*1024**2)
-        cipher = AESGCM(key)
-        # V1 authenticated data is part of the on-disk format, independent of branding.
+        # hashlib.scrypt is missing where Python uses LibreSSL. The parameters are part of the format.
+        cipher = AESGCM(Scrypt(salt=salt, length=32, n=2**16, r=8, p=1).derive(secret))
+        # V1 authenticated data is part of the on-disk format, independent of the project name.
         aad = (("omokage-project-v1/" if project else "kioku-v1/")+scope).encode()
         try:
             raw = cipher.decrypt(row[1][:12], row[1][12:], aad) if row else None
@@ -204,13 +185,11 @@ def decide(state, data, today, action):
             raise MemoryInputError("Only a current, pending proposal can be confirmed")
         row["status"] = "confirmed"
         row["confirmed_at"] = stamp()
-    elif action == "revoke":
+    else:
         if row["status"] == "revoked":
             raise MemoryInputError("Revision already revoked")
         row["status"] = "revoked"
         row["revoked_at"] = stamp()
-    else:
-        raise MemoryInputError("Unknown decision")
     return {"key": key, "version": row["version"], "status": row["status"]}
 
 
@@ -291,6 +270,7 @@ def main():
     import argparse
     os.umask(0o077)
     p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--version", action="version", version="Omokage 1.0.0")
     p.add_argument("scope", help="opaque local scope identifier")
     p.add_argument("--project", action="store_true", help="use the independent project store")
     common = ("init", "history")
@@ -324,7 +304,7 @@ def main():
         print(json.dumps(result, ensure_ascii=False, separators=(",", ":")))
     except MemoryInputError as exc:
         p.error(str(exc))
-    except (OSError, KeyError, TypeError, ValueError, sqlite3.Error, RecursionError, OverflowError):
+    except (OSError, EOFError, KeyError, TypeError, ValueError, sqlite3.Error, RecursionError, OverflowError):
         p.error("Could not complete the operation. Check input, scope and local vault")
 
 

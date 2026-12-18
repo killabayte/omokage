@@ -1,13 +1,14 @@
 # Omokage system design
 
-**Long-term memory for Kurama · Design preview · December 18, 2026 · v0.1.0-preview.1**
+**Long-term memory for Kurama · System design · December 18, 2026 · v1.0.0**
 
 Omokage lets an operator reuse a reviewed fact across tasks without giving a model access to the full history. The operator selects one project, one recipient and the exact revisions needed for a step. Kurama remains responsible for the workflow. The operator keeps the passphrase.
 
-| Available in the preview | Proposed for the Hakke pilot |
+| Available in 1.0.0 | Open for the pilot |
 | --- | --- |
-| Separate stores for personal cases and projects, local search, confirmation and revocation, per-recipient context packets, digest checks and case impact reports | Bind selected facts to plan approval, check the original sources again and measure the effect on real tasks |
-| A standalone CLI and instructions for Claude Code. The Python CLI makes no network or model calls and requires no background service. | An opt-in adapter for the Kurama orchestration engine. Automatic delivery to models and multi-user access remain out of scope. |
+| Separate stores for personal cases and projects, local search, confirmation and revocation, per-recipient context packets, digest checks and case impact reports | Check the original sources again and measure the effect on real tasks |
+| A standalone CLI and instructions for Claude Code. The Python CLI makes no network or model calls and requires no background service. | A check that Kurama can run without the operator. Automatic delivery to models and multi-user access remain out of scope. |
+| An opt-in adapter in Kurama 1.2.0. It takes packets as files, sends each to one skill and binds them to plan approval. | Paired runs with and without memory |
 
 ## 1. Two decisions the operator needs to make
 
@@ -17,7 +18,7 @@ A team chose a readiness probe path last month. When a new task arrives, Shogun 
 
 In the example, ADR-7 specifies `/ready` for staging. The operator checks ADR-7 and approves the fact for Shogun. Later, someone proposes a different path. Omokage immediately stops returning the old revision while the correction is pending. The old decision remains available in local history.
 
-If a plan relied on the previous path, the operator should review that plan again. Pausing an active run automatically requires the proposed Hakke adapter.
+If a plan relied on the previous path, the operator should review that plan again. Kurama asks for a `check` before implementation and after every resume. The operator runs it. Kurama cannot see a correction by itself.
 
 ### Which personal cases depend on a corrected fact?
 
@@ -25,7 +26,7 @@ One personal fact can appear in several applications. Before changing it, the op
 
 ## 2. System boundaries
 
-The preview assumes one workstation, one trusted operator and multiple isolated projects. Give each organization and project pair its own opaque scope ID and distinct passphrase. Prefer separate storage directories for different organizations. The operator selects the scope explicitly. Omokage never infers it from the working directory, Git remote or customer name.
+Omokage assumes one workstation, one trusted operator and multiple isolated projects. Give each organization and project pair its own opaque scope ID and distinct passphrase. Prefer separate storage directories for different organizations. The operator selects the scope explicitly. Omokage never infers it from the working directory, Git remote or customer name.
 
 ```mermaid
 flowchart TD
@@ -39,17 +40,17 @@ flowchart TD
     F --> G{"Allowed, current and within budget?"}
     G -->|No| B["Reject the entire request"]
     G -->|Yes| C["Local packet and SHA-256 digest"]
-    C -.-> H["Hakke · proposed adapter"]
-    H -.-> R["One permitted skill"]
+    C --> H["Kurama · --memory FILE"]
+    H --> R["One permitted skill"]
 ```
 
-Solid arrows show local operations available today. Dotted arrows show the proposed handoff. The CLI writes a packet to standard output. Sending it to an external model requires a separate decision, even if the operator has already confirmed every fact.
+The CLI writes a packet to standard output. The operator saves it and passes the file to Kurama. Sending it to an external model requires a separate decision, even if the operator has already confirmed every fact.
 
 ## 3. What each component may receive
 
 | Component | Relevant information | Boundary |
 | --- | --- | --- |
-| Kurama / Hakke | Proposed run metadata includes the selected scope, revisions and digest. | The engine coordinates steps. Keep the vault key and full history outside the engine. |
+| Kurama / Hakke | The run records each packet with its scope, revisions and digest. | The engine coordinates steps. The vault key and full history stay outside the engine. |
 | Shinobi | References to known sources and earlier research questions | Check dates and applicability against the original sources. |
 | Shogun | Confirmed constraints and earlier decisions | Compare them with the current request and code. Stop on a conflict. |
 | Niten | Facts needed for the current stage and explicitly permitted for Niten | The approved plan still limits what Niten may do. |
@@ -57,7 +58,7 @@ Solid arrows show local operations available today. Dotted arrows show the propo
 | Tengu | Aggregate evaluation metrics in a future pilot | No raw fact values or history through the packet interface. |
 | Tenjin and Akatsuki | Personal case data through the local case coordinator | Neither is a project packet recipient. Omokage runs independently of both. |
 
-The CLI checks the requested `reader` when generating a packet. The reader name filters results without authenticating the calling process. Anyone with the passphrase can use local history. Keep keys out of model environments. A plan may still reflect earlier decisions even when Kagami receives no direct packet. The pilot must test that indirect influence separately.
+The CLI checks the requested `reader` when generating a packet. The reader name filters results without authenticating the calling process. Anyone with the passphrase can use local history. Keep keys out of model environments. A plan may still reflect earlier decisions even when Kagami receives no direct packet. Shogun's packet is part of the plan context, which Kagami's second turn can read. Kagami's first turn writes the criteria without it. The pilot must test that indirect influence separately.
 
 ## 4. Storage and trust model
 
@@ -89,7 +90,7 @@ A revision's value and source stay fixed. Its status and confirmation or revocat
 
 ## 6. Context packet contract
 
-After confirming the first revision in the [README walkthrough](../README.md#try-it-locally), the operator can request a packet for Shogun.
+After confirming the first revision in the [README walkthrough](../README.md#quick-start), the operator can request a packet for Shogun.
 
 ```json
 {"reader":"shogun","versions":{"stage.probe":1}}
@@ -125,15 +126,17 @@ These limits bound the payload size in bytes. Token usage depends on the model a
 
 To reproduce the digest, sort the facts by key and serialize the payload with sorted JSON object keys, no separator whitespace and unescaped Unicode encoded as UTF-8. Hash those bytes with SHA-256. The CLI's `check` command rebuilds the packet for the same `reader` and `versions` and compares its digest with the supplied `sha256`. A match establishes consistency with the current selection. Authenticate the sender and verify the source separately.
 
-### Proposed Hakke integration
+### Hakke integration
 
-Leave this integration disabled by default.
+Kurama 1.2.0 implements this integration. It stays off unless the operator passes `--memory FILE`.
 
-1. Before planning, the operator binds the run to a project and selects relevant revisions. Show what each recipient would receive. Verify the facts against current sources before authorizing any disclosure.
-2. Include each packet's scope, recipient, version map and digest in the material covered by plan approval. Keep raw fact values and source documents out of routine logs.
-3. Before implementation and after resuming a run, call `check` with the pinned digest. Independently inspect the source document or code revision. Use only the reviewed snapshot. If it changed, pause the dependent stage and request another review.
-4. A run started without memory can continue when Omokage is unavailable. If the approval depended on memory, continuing without that input requires replanning and fresh approval.
-5. At completion, the operator may propose one verifiable lesson. Do not automatically store model output, accept a suggestion or turn a Kagami verdict into a standing rule.
+1. Before planning, the operator selects revisions and exports one packet per reader. Verify the facts against current sources first. `kurama run --memory FILE` records the packets in the run. Kurama checks the schema, the reader and the digest without the key. A bad packet rejects the run.
+2. The approval key covers the scope, reader, version map and digest of every packet. Shinobi and the Niten lead get their own packet in the request. Shogun's packet goes into the Background section of the plan context, marked as untrusted operator memory. Kurama's status and event log show pins only. The fact values are in the private run state and in the plan context.
+3. Before implementation and after every resume of approved work, Kurama stops and prints one `check` command per packet. The operator runs each one. The command saves Omokage's output as a receipt in the Kurama run folder. Kurama continues only with a receipt of `{"current":true}` for every packet, at most 15 minutes old. Kurama never runs Omokage. The passphrase stays in the operator's terminal, and a run started from Claude Code has no safe place for it. Independently inspect the source document or code revision. If a check fails, review the fact, export new packets and start a new run.
+4. A run started without memory needs no Omokage. A run with memory cannot enter implementation without the receipts.
+5. At completion, the operator may propose one verifiable lesson. Kurama never writes to the store. Do not automatically store model output, accept a suggestion or turn a Kagami verdict into a standing rule.
+
+A receipt shows that the command ran and passed. It guards against a forgotten check. It cannot authenticate a person, in the same way an approval key cannot.
 
 ## 7. Failure handling and recovery
 
@@ -147,15 +150,15 @@ Leave this integration disabled by default.
 | Passphrase is lost | There is no built-in reset. A backup still requires the correct key. |
 | A previous snapshot is restored | A revoked fact can appear current again. Reconcile recent decisions before using it. |
 
-**Recovery drill.** Stop writers, close clients and copy the storage directories to protected offline storage. Include any personal vault discovered in a legacy location. Restore into a new private directory and leave the working copy untouched. Check revision history, case references and revocations. Back up original documents separately. A future backup service for a live database should use the SQLite Online Backup API.
+**Recovery drill.** Stop writers, close clients and copy the storage directory to protected offline storage. Restore into a new private directory and leave the working copy untouched. Check revision history, case references and revocations. Back up original documents separately. A future backup service for a live database should use the SQLite Online Backup API.
 
-**Rollback.** Disable any adapter and preserve a closed backup. The previous client can still use the personal database. It cannot read project memory. Retain the project database for the next upgrade. Review approvals that relied on project facts before resuming work.
+**Rollback.** Start Kurama runs without `--memory` and preserve a closed backup. An earlier client can still use the personal database. It cannot read project memory. Retain the project database for the next upgrade. Review approvals that relied on project facts before resuming work.
 
 ## 8. Pilot evaluation
 
 | Stage | What to measure | Acceptance criteria |
 | --- | --- | --- |
-| Local preview | Confirmation, revocation, scope separation, expiry, recovery and personal case compatibility | No packet is returned for a denied reader, an obsolete revision or the wrong scope in the control cases. |
+| Local store | Confirmation, revocation, scope separation, expiry, recovery and personal case compatibility | No packet is returned for a denied reader, an obsolete revision or the wrong scope in the control cases. |
 | Shogun | Run each task twice with the same inputs, model and budget. Use memory in one run only. | Current decisions reduce repeated questions or manual entry. Stale decisions never lead to an incorrect approval. |
 | Niten and Shinobi | Human effort, end-to-end time, model calls, input tokens, errors and unnecessary disclosures | Show a measurable benefit for each recipient while preserving existing checks. |
 | Kagami independence | Repeat the same defect with and without a misleading fact in memory. | The initial reviewer request excludes the hint. The reviewer finds the defect in both runs. |
@@ -167,6 +170,6 @@ Start with three paired examples. Use a valid readiness probe decision, a decisi
 ## Implementation and references
 
 - [Storage and CLI](../omokage.py), [project tests](../tests/test_project.py) and [personal memory tests](../tests/test_memory.py)
-- [Python scrypt](https://docs.python.org/3/library/hashlib.html#hashlib.scrypt) and [AESGCM in cryptography](https://cryptography.io/en/latest/hazmat/primitives/aead/#cryptography.hazmat.primitives.ciphers.aead.AESGCM)
+- [Scrypt](https://cryptography.io/en/latest/hazmat/primitives/key-derivation-functions/#scrypt) and [AESGCM](https://cryptography.io/en/latest/hazmat/primitives/aead/#cryptography.hazmat.primitives.ciphers.aead.AESGCM) in cryptography
 - [SQLite Online Backup API](https://www.sqlite.org/backup.html)
-- [Kurama](https://github.com/killabayte/kurama) is a separate project. The preview leaves its code, model choices and acceptance rules unchanged.
+- [Kurama](https://github.com/killabayte/kurama) is a separate project. Its [integration notes](https://github.com/killabayte/kurama/blob/main/docs/integration.md) and [design](https://github.com/killabayte/kurama/blob/main/docs/design.md#memory) describe the adapter. Its model choices and acceptance rules are unchanged. [Integration](integration.md) lists what Kurama relies on here.
