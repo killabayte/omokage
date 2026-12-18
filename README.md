@@ -1,8 +1,8 @@
-# Omokage · 面影
+# Omokage
 
 Local, versioned memory for [Kurama](https://github.com/killabayte/kurama). One operator can carry a reviewed fact from one task to the next without handing a model the full history. The preview has a standalone Python CLI, an optional Claude Code skill and offline tests.
 
-[System design (RU)](docs/Omokage-System-Design.md) · [Skill instructions](skills/omokage/SKILL.md) · [Tests](tests/)
+[System design](docs/Omokage-System-Design.md) · [Skill instructions](skills/omokage/SKILL.md) · [Tests](tests/)
 
 **Preview boundary.** Kurama's engineering workflow has no automatic connection to this store. The CLI makes no network or model calls. All approvals, source checks and decisions about sharing remain with the operator. Use synthetic data for evaluation.
 
@@ -75,3 +75,7 @@ Stop all writers before copying a closed store to protected offline storage. Inc
 ## Optional Claude Code skill
 
 Run `python3 install.py` from the checkout to link `/omokage` into the selected Claude configuration. Run `python3 install.py --uninstall` to remove that link. The installer does not grant vault access. The CLI works without the skill.
+
+## Documentation
+
+Write all public and internal documentation in English. This includes design notes, diagrams, examples, code comments and skill instructions.
