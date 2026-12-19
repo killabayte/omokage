@@ -42,7 +42,7 @@ Add a staging readiness probe. Keep production unchanged.
 TASK
 ```
 
-Kurama 1.2.0 checks the packet without your passphrase. The Shogun planner reads this packet during planning, before you approve the plan. Kurama keeps the file path and the digest, not the fact values. Keep the file outside the project and leave it in place until the run ends. The approval key covers the packet. After approval, Kurama prints one check line per packet, and `kurama status ID` prints them again. Copy each line as shown into a private terminal with the Omokage environment active. Kurama reads the saved answer. See [project memory in Kurama](https://github.com/killabayte/kurama#project-memory).
+Kurama 1.2.0 checks the packet without your passphrase. The Shogun planner reads this packet during planning, before you approve the plan. Kurama keeps the file path and the digest, not the packet. Keep the file outside the project and leave it in place until the run ends. The approval key covers the packet. After approval, Kurama prints one check line per packet, and `kurama status ID` prints them again. Copy each line as shown into a private terminal with the Omokage environment active. Kurama reads the saved answer. See [project memory in Kurama](https://github.com/killabayte/kurama#project-memory).
 
 In the Omokage checkout, run `python3 install.py` to link the optional `/omokage` skill into Claude Code. `python3 install.py --uninstall` removes the link. The CLI works without the skill. The installer grants no vault access.
 
