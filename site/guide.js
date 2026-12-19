@@ -8,6 +8,7 @@ const confirmation = document.querySelector("#confirm");
 const revoke = document.querySelector("#revoke");
 const readers = [...document.querySelectorAll("#shogun, #kagami")];
 const packet = document.querySelector("#packet").textContent;
+const current = document.querySelector("#outcome").textContent;
 const gone = "omokage.py: error: Selected memory is unavailable for this reader";
 let step = 0;
 let confirmed = false;
@@ -43,7 +44,7 @@ function show(index) {
     revoked ? gone : packet);
   revoke.setAttribute("aria-pressed", String(revoked));
   revoke.disabled = revoked;
-  text("#outcome", revoked ? gone : '{"current":true}');
+  text("#outcome", revoked ? gone : current);
 }
 
 frames.forEach((frame, i) => {

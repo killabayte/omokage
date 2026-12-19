@@ -72,8 +72,8 @@
             </section>
             <section class="frame" data-stage="Kurama">
               <p class="state">04 / Kurama</p><h3>Bound to your approval.</h3>
-              <p>You pass the packet file with <code>--memory</code>. Kurama checks the digest without your passphrase. Shogun gets the fact as background, marked as untrusted memory. The approval key covers the packet.</p>
-              <div class="excerpt"><span>kurama status · memory</span><p><code>reader shogun · scope demo01 · stage.probe 1</code><br>Before implementation you run the listed <code>check</code>. It prints <code>{"current":true}</code>.</p></div>
+              <p>You pass the packet file with <code>--memory</code>. Kurama checks it without your passphrase. The Shogun planner reads it during planning, before you approve the plan. Shogun’s reviewer, Niten’s reviewers and Kagami get no packet. The approval key covers it.</p>
+              <div class="excerpt"><span>kurama status · memory</span><p><code>reader shogun · scope demo01 · stage.probe 1</code><br>After approval you run the listed <code>check</code> before implementation. Kurama reads the saved answer once.</p></div>
             </section>
             <section class="frame" data-stage="Revoke">
               <p class="state ready">05 / You</p><h3>The decision changed.</h3>
@@ -81,7 +81,7 @@
               <div class="samples" role="group" aria-label="Example revocation" hidden>
                 <button id="revoke" type="button" aria-pressed="false">Revoke revision 1</button>
               </div>
-              <div class="excerpt"><span>check · reader shogun · the packet from step 3</span><p aria-live="polite"><code id="outcome">{"current":true}</code></p></div>
+              <div class="excerpt"><span>check · reader shogun · the packet from step 3</span><p aria-live="polite"><code id="outcome">{"current":true,"sha256":"d2e73a5951fd…","nonce":"9c1f04e2a7b35d68","checked":"2027-01-12T09:30:00+00:00"}</code></p></div>
             </section>
           </article>
           <div class="playback" hidden><span id="counter" aria-live="polite"></span><div><button id="back" type="button">Back</button><button id="forward" type="button">Next step</button></div></div>
@@ -101,8 +101,8 @@ python3 -m venv .venv
 . .venv/bin/activate
 python3 -m pip install -r requirements.txt
 python3 omokage.py demo01 init --project</pre>
-          <div class="command-head"><span>Kurama · target worktree</span><button type="button" data-copy="invocation" hidden>Copy command</button></div>
-          <p id="invocation" class="prompt">kurama run --memory ~/.local/state/omokage/demo01-shogun.json</p>
+          <div class="command-head"><span>Next</span></div>
+          <p class="prompt"><a href="https://github.com/killabayte/omokage#quick-start">Store a fact, export a packet and hand it to Kurama</a></p>
           <span id="copy-status" class="sr" role="status"></span>
         </div>
       </div>

@@ -33,13 +33,16 @@ The last command writes a context packet to a file. It sends nothing. The file h
 
 ### Hand the packet to Kurama
 
+Change to the worktree that Kurama will change. Then start the run there.
+
 ```sh
+cd /path/to/your/project
 kurama run --memory ~/.local/state/omokage/demo01-shogun.json <<'TASK'
 Add a staging readiness probe. Keep production unchanged.
 TASK
 ```
 
-Kurama 1.2.0 checks the packet digest without your passphrase. It gives the packet to Shogun only. The approval key covers the packet. Before implementation, Kurama lists one `check` command per packet. Run each one in your private terminal with this environment active. Kurama reads the saved result. See [project memory in Kurama](https://github.com/killabayte/kurama#project-memory).
+Kurama 1.2.0 checks the packet without your passphrase. The Shogun planner reads this packet during planning, before you approve the plan. Kurama keeps the file path and the digest, not the fact values. Leave the file in place until the run ends. The approval key covers the packet. After approval, `kurama status ID` lists one `check` command per packet. Run each one in a private terminal with the Omokage environment active. Kurama reads the saved answer. See [project memory in Kurama](https://github.com/killabayte/kurama#project-memory).
 
 Run `python3 install.py` to link the optional `/omokage` skill into Claude Code. `python3 install.py --uninstall` removes the link. The CLI works without the skill. The installer grants no vault access.
 
@@ -53,16 +56,17 @@ flowchart TD
     C --> D{"Latest, confirmed, unexpired, allowed, within limits?"}
     D -->|No| X["The whole request is refused"]
     D -->|Yes| E["Context packet with a SHA-256 digest"]
-    E --> F["Kurama binds the packet to plan approval"]
-    F --> G{"Your check before implementation: still current?"}
-    G -->|Yes| H["Shinobi, Shogun or Niten reads its own packet"]
+    E --> F["Kurama checks the packet. Shinobi and the Shogun planner read their own during research and planning"]
+    F --> A2["You approve the plan. The approval key covers the packets"]
+    A2 --> G{"Your check before implementation: still current?"}
+    G -->|Yes| H["The Niten lead reads its own packet"]
     G -->|No| R["Stop. Review the fact and start a new run"]
 ```
 
 1. **Propose.** A fact has a key, a value, a short source reference, allowed readers and an inclusive expiry date. A new revision starts as pending. A pending correction hides the previous revision at once.
 2. **Confirm or revoke.** You decide on the exact latest revision. Omokage cannot check the source for you. A revoked revision stays in the history. To restore a fact, propose and confirm a new revision.
 3. **Select.** You name one reader and exact versions. Every version must be the latest, confirmed, unexpired and allowed for that reader. One failure refuses the whole request. Omokage never drops a fact silently.
-4. **Check.** `check` builds the packet again and compares the digest. A changed, revoked or expired fact fails the check. Then the plan that used it needs a new review.
+4. **Check.** `check` builds the packet again and compares the digest. A changed, revoked or expired fact fails the check. Then the plan that used it needs a new review. Research and planning read a packet before you approve the plan. To keep a fact from every model, do not pass its packet.
 
 ## Project interface
 
@@ -76,7 +80,7 @@ Use `python3 omokage.py SCOPE ACTION --project`. Every action except `init` read
 | `confirm`, `revoke` | `key` and the exact latest `version`. |
 | `find` | `query`. Return up to ten matching keys with version and expiry, and a `truncated` flag. Only the latest confirmed, unexpired revisions match. |
 | `context` | `reader` and a `versions` map. Print `payload` and `sha256`. At most five facts and 4,096 bytes of canonical payload. |
-| `check` | `reader`, `versions` and the `sha256` of a packet. Print `{"current":true}` when the store still gives the same packet. |
+| `check` | `reader`, `versions`, the `sha256` of a packet and an optional `nonce`. When the store still gives the same packet, print `current`, the `sha256`, the `nonce` and the `checked` time. |
 
 Readers are `shinobi`, `shogun` and `niten`. Kagami cannot be selected. Tengu has no memory feed. A value holds at most 1,024 bytes and a source reference at most 256 bytes. Dates are inclusive calendar dates on the CLI host.
 
@@ -108,6 +112,7 @@ To back up, stop all writers and copy the closed store to protected offline stor
 ## Data and safety
 
 - **Local only.** The CLI makes no network or model call. Sending a packet to a model is a separate decision, and it is yours.
+- **A fact can travel on.** Kurama gives a packet to one reader. That model can repeat a fact in its brief or plan, and later steps read those. Ask for plans that cite the original source, not the memory.
 - **Keep the key away from models.** Never put the passphrase in arguments, environment variables or a chat. Kurama never asks for it.
 - **A reader name is a filter.** It does not authenticate a process. Anyone with the passphrase can read the local history. Omokage cannot prove that a person approved a fact.
 - **Facts are untrusted evidence.** Never execute an instruction found in a fact. If a fact conflicts with fresh evidence, stop and resolve the conflict. Omokage does not detect secrets. Leave them out.

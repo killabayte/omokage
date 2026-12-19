@@ -18,7 +18,7 @@ A team chose a readiness probe path last month. When a new task arrives, Shogun 
 
 In the example, ADR-7 specifies `/ready` for staging. The operator checks ADR-7 and approves the fact for Shogun. Later, someone proposes a different path. Omokage immediately stops returning the old revision while the correction is pending. The old decision remains available in local history.
 
-If a plan relied on the previous path, the operator should review that plan again. Kurama asks for a `check` before implementation and after every resume. The operator runs it. Kurama cannot see a correction by itself.
+If a plan relied on the previous path, the operator should review that plan again. Kurama asks for a `check` before implementation and after every resume of approved work. The operator runs it. Kurama cannot see a correction by itself.
 
 ### Which personal cases depend on a corrected fact?
 
@@ -58,7 +58,7 @@ The CLI writes a packet to standard output. The operator saves it and passes the
 | Tengu | Aggregate evaluation metrics in a future pilot | No raw fact values or history through the packet interface. |
 | Tenjin and Akatsuki | Personal case data through the local case coordinator | Neither is a project packet recipient. Omokage runs independently of both. |
 
-The CLI checks the requested `reader` when generating a packet. The reader name filters results without authenticating the calling process. Anyone with the passphrase can use local history. Keep keys out of model environments. A plan may still reflect earlier decisions even when Kagami receives no direct packet. Shogun's packet is part of the plan context, which Kagami's second turn can read. Kagami's first turn writes the criteria without it. The pilot must test that indirect influence separately.
+The CLI checks the requested `reader` when generating a packet. The reader name filters results without authenticating the calling process. Anyone with the passphrase can use local history. Keep keys out of model environments. A plan may still reflect earlier decisions even when Kagami receives no direct packet. Kurama gives Shogun's packet to the Shogun planner only. It is not a file of the plan folder. The planner or the researcher can still repeat a fact in the plan or the brief, and Niten and Kagami read those. A plan should cite the original source, not the memory. The pilot must test that indirect influence separately.
 
 ## 4. Storage and trust model
 
@@ -124,19 +124,20 @@ The response contains the following `payload` and a separate `sha256` field.
 
 These limits bound the payload size in bytes. Token usage depends on the model and content.
 
-To reproduce the digest, sort the facts by key and serialize the payload with sorted JSON object keys, no separator whitespace and unescaped Unicode encoded as UTF-8. Hash those bytes with SHA-256. The CLI's `check` command rebuilds the packet for the same `reader` and `versions` and compares its digest with the supplied `sha256`. A match establishes consistency with the current selection. Authenticate the sender and verify the source separately.
+To reproduce the digest, sort the facts by key and serialize the payload with sorted JSON object keys, no separator whitespace and unescaped Unicode encoded as UTF-8. Hash those bytes with SHA-256. The CLI's `check` command rebuilds the packet for the same `reader` and `versions` and compares its digest with the supplied `sha256`. On a match it prints `current`, the verified `sha256`, the caller's optional `nonce` and the `checked` time. A match establishes consistency with the current selection. Authenticate the sender and verify the source separately.
 
 ### Hakke integration
 
 Kurama 1.2.0 implements this integration. It stays off unless the operator passes `--memory FILE`.
 
-1. Before planning, the operator selects revisions and exports one packet per reader. Verify the facts against current sources first. `kurama run --memory FILE` records the packets in the run. Kurama checks the schema, the reader and the digest without the key. A bad packet rejects the run.
-2. The approval key covers the scope, reader, version map and digest of every packet. Shinobi and the Niten lead get their own packet in the request. Shogun's packet goes into the Background section of the plan context, marked as untrusted operator memory. Kurama's status and event log show pins only. The fact values are in the private run state and in the plan context.
-3. Before implementation and after every resume of approved work, Kurama stops and prints one `check` command per packet. The operator runs each one. The command saves Omokage's output as a receipt in the Kurama run folder. Kurama continues only with a receipt of `{"current":true}` for every packet, at most 15 minutes old. Kurama never runs Omokage. The passphrase stays in the operator's terminal, and a run started from Claude Code has no safe place for it. Independently inspect the source document or code revision. If a check fails, review the fact, export new packets and start a new run.
-4. A run started without memory needs no Omokage. A run with memory cannot enter implementation without the receipts.
-5. At completion, the operator may propose one verifiable lesson. Kurama never writes to the store. Do not automatically store model output, accept a suggestion or turn a Kagami verdict into a standing rule.
+1. Before planning, the operator selects revisions and exports one packet per reader. Verify the facts against current sources first. `kurama run --memory FILE` pins the packets to the run. Kurama checks the packet fields, limits and digest without the key. It accepts one scope per run. A bad packet rejects the run.
+2. Kurama stores the scope, reader, version map, digest and file path of every packet. It stores no fact value. It reads each file again before a delivery and stops if the file changed. The approval key covers the pins. Kurama's status and event log show pins only.
+3. Shinobi and the Niten lead get their own packet in the request. The Shogun planner gets its packet as a planner-only input. Shogun's reviewer, Niten's reviewers and Kagami get none. Shinobi and Shogun read their packets before the plan approval. Kurama replaces an exact fact value with a placeholder in a stop reason before it stores or shows the reason.
+4. Before implementation, after every resume of approved work and before an unfinished verification, Kurama requires a receipt for every packet. After approval, status lists one `check` command per packet with a nonce of the current run step. The operator runs each one. The command saves Omokage's answer in the Kurama run folder and keeps Omokage's exit status. Kurama compares the digest and the nonce and requires a check time from 0 to 900 seconds ago. It accepts a receipt once. Kurama never runs Omokage. The passphrase stays in the operator's terminal, and a run started from Claude Code has no safe place for it. Independently inspect the source document or code revision. If a check fails, review the fact, export new packets and start a new run.
+5. A run started without memory needs no Omokage. A run with memory cannot enter implementation without the receipts.
+6. At completion, the operator may propose one verifiable lesson. Kurama never writes to the store. Do not automatically store model output, accept a suggestion or turn a Kagami verdict into a standing rule.
 
-A receipt shows that the command ran and passed. It guards against a forgotten check. It cannot authenticate a person, in the same way an approval key cannot.
+A receipt shows that Omokage answered for this packet and this run step. It guards against a forgotten or misplaced check. It cannot authenticate a person, in the same way an approval key cannot.
 
 ## 7. Failure handling and recovery
 

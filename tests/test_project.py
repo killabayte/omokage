@@ -43,7 +43,9 @@ class Project(unittest.TestCase):
         self.assertEqual(body["facts"][0]["source"], "ADR-7")
         raw = json.dumps(body, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode()
         digest = hashlib.sha256(raw).hexdigest()
-        self.assertEqual(self.call("check", dict(REQUEST, sha256=digest)), {"current": True})
+        reply = self.call("check", dict(REQUEST, sha256=digest, nonce="run-1"))
+        self.assertEqual(reply, {"current": True, "sha256": digest, "nonce": "run-1", "checked": reply["checked"]})
+        self.assertRegex(reply["checked"], r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\+00:00$")
         for reader in ("kagami", "tengu", "kurama", "shinobi", "tenjin", "other"):
             with self.subTest(reader=reader), self.assertRaises(ValueError):
                 self.call("context", dict(REQUEST, reader=reader))

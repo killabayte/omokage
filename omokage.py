@@ -135,8 +135,8 @@ MAX_FACTS = 5
 MAX_BYTES = 4096
 
 
-def fields(data, required):
-    if not isinstance(data, dict) or data.keys() != set(required):
+def fields(data, required, optional=()):
+    if not isinstance(data, dict) or not set(required) <= data.keys() <= {*required, *optional}:
         raise MemoryInputError("Check the required and allowed fields for this operation")
 
 
@@ -240,11 +240,13 @@ def project_action(state, scope, action, data, today):
     if action == "context":
         return packet(state, scope, data, today)
     if action == "check":
-        fields(data, ("reader", "versions", "sha256"))
+        fields(data, ("reader", "versions", "sha256"), ("nonce",))
+        nonce = label(data["nonce"]) if "nonce" in data else None
         result = packet(state, scope, {"reader": data["reader"], "versions": data["versions"]}, today)
         if result["sha256"] != data["sha256"]:
             raise MemoryInputError("Context changed. Review the inputs again")
-        return {"current": True}
+        # The caller can tie this answer to one packet, one request and one moment.
+        return {"current": True, "sha256": result["sha256"], "nonce": nonce, "checked": stamp()}
     raise MemoryInputError("Unknown project memory operation")
 
 

@@ -18,7 +18,7 @@ test-callers:
 	@set -eu; family=$$(mktemp -d); trap 'rm -rf "$$family"' EXIT; \
 	for name in shinobi shogun niten kagami kurama; do ln -s "$(abspath $(FAMILY))/$$name" "$$family/$$name"; done; \
 	ln -s "$(CURDIR)" "$$family/omokage"; \
-	(cd "$$family/kurama" && TEST_FAMILY="$$family" python3 -m unittest discover -s tests)
+	(cd "$$family/kurama" && TEST_FAMILY="$$family" python3 -m unittest discover -s tests -v)
 
 test-family: test test-callers
 
