@@ -43,7 +43,9 @@ class Project(unittest.TestCase):
         self.assertEqual(body["facts"][0]["source"], "ADR-7")
         raw = json.dumps(body, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode()
         digest = hashlib.sha256(raw).hexdigest()
-        self.assertEqual(self.call("check", dict(REQUEST, sha256=digest)), {"current": True})
+        reply = self.call("check", dict(REQUEST, sha256=digest, nonce="run-1"))
+        self.assertEqual(reply, {"current": True, "sha256": digest, "nonce": "run-1", "checked": reply["checked"]})
+        self.assertRegex(reply["checked"], r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\+00:00$")
         for reader in ("kagami", "tengu", "kurama", "shinobi", "tenjin", "other"):
             with self.subTest(reader=reader), self.assertRaises(ValueError):
                 self.call("context", dict(REQUEST, reader=reader))
@@ -186,6 +188,8 @@ class Storage(unittest.TestCase):
             return json.loads(proc.stdout)
 
     def test_end_to_end_and_refusals(self):
+        self.assertEqual(subprocess.check_output([sys.executable, m.__file__, "--version"], text=True),
+                         "Omokage 1.0.0\n")
         self.cli("init")
         self.cli("propose", dict(SAMPLE, expires="2099-12-31"))
         self.cli("confirm", PIN)
