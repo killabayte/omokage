@@ -37,7 +37,7 @@ Change to the worktree that Kurama will change. Then start the run there. The `k
 
 ```sh
 cd /path/to/your/project
-kurama run --memory ~/.local/state/omokage/demo01-shogun.json <<'TASK'
+kurama run --local --memory ~/.local/state/omokage/demo01-shogun.json <<'TASK'
 Add a staging readiness probe. Keep production unchanged.
 TASK
 ```
