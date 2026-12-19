@@ -4,7 +4,7 @@ What Kurama relies on. Change any of it only together with Kurama, and keep the 
 
 ## Commands
 
-Run `python3 omokage.py SCOPE ACTION --project` with the checkout's Python environment. Kurama prints the path as `FAMILY/omokage/omokage.py`. Each action reads one JSON object on stdin and prints one JSON object on stdout. A refusal exits with code 2, prints a one-line `omokage.py: error: ...` message on stderr and prints nothing on stdout. `--version` prints `Omokage 1.0.0`.
+Run `python3 omokage.py SCOPE ACTION --project` with the checkout's Python environment. Kurama prints the path as `FAMILY/omokage/omokage.py`. Each action reads one JSON object on stdin and prints one JSON object on stdout. A refusal exits with code 2 and prints nothing on stdout. `--version` prints `Omokage 1.0.0`.
 
 | Action | Input | Output |
 | --- | --- | --- |
