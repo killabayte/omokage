@@ -1,4 +1,4 @@
-# Omokage 1.0.0 · 2026-12-18
+# Omokage 1.0.0 · 2026-12-19
 
 Omokage is now a member of the family. Kurama 1.2.0 can take its context packets.
 

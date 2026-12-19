@@ -33,7 +33,7 @@ The last command writes a context packet to a file. It sends nothing. The file h
 
 ### Hand the packet to Kurama
 
-Change to the worktree that Kurama will change. Then start the run there.
+Change to the worktree that Kurama will change. Then start the run there. The `kurama` command comes from `python3 kurama/install.py --cli` in the family folder.
 
 ```sh
 cd /path/to/your/project
