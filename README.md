@@ -136,7 +136,7 @@ To back up, stop all writers and copy the closed store to protected offline stor
 
 ## Development
 
-- `make test` runs the offline suite with synthetic data. It uses `.venv/bin/python` when present. `make test-callers` runs Kurama's suite, with its memory test, against this checkout. `make test-family` runs both. Set `FAMILY=/path` when the sibling clones live elsewhere. [CI](.github/workflows/ci.yml) pins the tested revisions.
+- `make test` runs the offline suite with synthetic data. It uses `.venv/bin/python` when present. `make test-callers` runs Kurama's suite, with its memory test, against this checkout. The memory test needs the `cryptography` package in `.venv` or in `python3`. Without it the test is skipped. `make test-family` runs both. Set `FAMILY=/path` when the sibling clones live elsewhere. [CI](.github/workflows/ci.yml) pins the tested revisions.
 - Run `/improve-omokage` in this checkout for the [improvement cycle](improve/README.md).
 - Preview the guide with `python3 -m http.server 8000 --directory site`. `make publish-site` publishes the committed guide to `gh-pages`.
 - Write all documentation, comments and skill text in English.

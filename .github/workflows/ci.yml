@@ -61,7 +61,7 @@ jobs:
         with:
           repository: killabayte/kurama
           # KURAMA_PIN
-          ref: efd6f360edb5766b199bde4ade192b76f345a6b4
+          ref: 9e386b9663ff3b3d8122e96156c020a25a207d61
           path: kurama
           persist-credentials: false
       - name: Run Kurama's suite against this checkout and require its memory test
