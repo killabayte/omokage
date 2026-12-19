@@ -10,7 +10,7 @@ Omokage keeps reviewed project facts in an encrypted store on your machine. You 
 
 ## Quick start
 
-Use macOS or Linux, Git and Python 3.9+. Work in a private terminal. Choose a generic scope name and a long passphrase that you use nowhere else. Omokage asks for the passphrase on the terminal. Never paste it into a chat.
+Use macOS or Linux, Git and Python 3.9+. Work in a private terminal. For Kurama, clone Omokage next to the other family clones. Kurama looks for `omokage/` in its family directory. Choose a generic scope name and a long passphrase that you use nowhere else. Omokage asks for the passphrase on the terminal. Never paste it into a chat.
 
 ```sh
 git clone https://github.com/killabayte/omokage.git
@@ -42,9 +42,9 @@ Add a staging readiness probe. Keep production unchanged.
 TASK
 ```
 
-Kurama 1.2.0 checks the packet without your passphrase. The Shogun planner reads this packet during planning, before you approve the plan. Kurama keeps the file path and the digest, not the fact values. Leave the file in place until the run ends. The approval key covers the packet. After approval, `kurama status ID` lists one `check` command per packet. Run each one in a private terminal with the Omokage environment active. Kurama reads the saved answer. See [project memory in Kurama](https://github.com/killabayte/kurama#project-memory).
+Kurama 1.2.0 checks the packet without your passphrase. The Shogun planner reads this packet during planning, before you approve the plan. Kurama keeps the file path and the digest, not the fact values. Keep the file outside the project and leave it in place until the run ends. The approval key covers the packet. After approval, Kurama prints one check line per packet, and `kurama status ID` prints them again. Copy each line as shown into a private terminal with the Omokage environment active. Kurama reads the saved answer. See [project memory in Kurama](https://github.com/killabayte/kurama#project-memory).
 
-Run `python3 install.py` to link the optional `/omokage` skill into Claude Code. `python3 install.py --uninstall` removes the link. The CLI works without the skill. The installer grants no vault access.
+In the Omokage checkout, run `python3 install.py` to link the optional `/omokage` skill into Claude Code. `python3 install.py --uninstall` removes the link. The CLI works without the skill. The installer grants no vault access.
 
 ## How it works
 
@@ -84,9 +84,10 @@ Use `python3 omokage.py SCOPE ACTION --project`. Every action except `init` read
 
 Readers are `shinobi`, `shogun` and `niten`. Kagami cannot be selected. Tengu has no memory feed. A value holds at most 1,024 bytes and a source reference at most 256 bytes. Dates are inclusive calendar dates on the CLI host.
 
-To end the example, revoke the fact. The `context` command must now fail.
+To end the example, return to the Omokage checkout and revoke the fact. The `context` command must now fail.
 
 ```sh
+cd /path/to/omokage
 printf '%s\n' '{"key":"stage.probe","version":1}' | python3 omokage.py demo01 revoke --project
 ```
 
