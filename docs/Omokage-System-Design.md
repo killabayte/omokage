@@ -1,6 +1,6 @@
 # Omokage system design
 
-**Long-term memory for Kurama · System design · December 18, 2026 · v1.0.0**
+**Long-term memory for Kurama · System design · December 19, 2026 · v1.0.0**
 
 Omokage lets an operator reuse a reviewed fact across tasks without giving a model access to the full history. The operator selects one project, one recipient and the exact revisions needed for a step. Kurama remains responsible for the workflow. The operator keeps the passphrase.
 

@@ -33,11 +33,11 @@ The last command writes a context packet to a file. It sends nothing. The file h
 
 ### Hand the packet to Kurama
 
-Change to the worktree that Kurama will change. Then start the run there.
+Change to the worktree that Kurama will change. Then start the run there. The `kurama` command comes from `python3 kurama/install.py --cli` in the family folder.
 
 ```sh
 cd /path/to/your/project
-kurama run --memory ~/.local/state/omokage/demo01-shogun.json <<'TASK'
+kurama run --local --memory ~/.local/state/omokage/demo01-shogun.json <<'TASK'
 Add a staging readiness probe. Keep production unchanged.
 TASK
 ```
