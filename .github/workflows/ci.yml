@@ -33,32 +33,32 @@ jobs:
         with:
           repository: killabayte/shogun
           # SHOGUN_PIN
-          ref: d34a89dbc8655f1545ab2f93965c39eb2830e860
+          ref: 27ab7a9bf815625f9b5af2514d4f9e534ae1c1c5
           path: shogun
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
           repository: killabayte/niten
-          ref: 487955e76aec07a822ab9725843bf2d74940df67
+          ref: e03879c6cc2fcfa7c30535a46ba52fc25acd5a45
           path: niten
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
           repository: killabayte/shinobi
-          ref: 1f40ce67b15d03b7ed413cf5f037e811b6a9a601
+          ref: cf2015c5ef061fcd8b07fa857e53bf11f89259fc
           path: shinobi
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
           repository: killabayte/kagami
-          ref: df777ff8ce228e199939106be5a08761d5866857
+          ref: b13b404f340fec3b7bc703ad3914a610d1680cc0
           path: kagami
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
           repository: killabayte/kurama
           # KURAMA_PIN
-          ref: 9e386b9663ff3b3d8122e96156c020a25a207d61
+          ref: ad59dec198a69fc87950c8ecf1d3a630d616acf9
           path: kurama
           persist-credentials: false
       - name: Run Kurama's suite against this checkout and require its memory test
