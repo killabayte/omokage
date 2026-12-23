@@ -128,6 +128,19 @@ class Storage(unittest.TestCase):
         env.start()
         self.addCleanup(env.stop)
 
+    def test_impact_knows_only_the_cases_that_a_store_holds(self):
+        """No action of the CLI writes a case: a store that only the CLI wrote lists none."""
+        with m.vault("p1", self.secret, True) as personal:
+            m.remember(personal, dict(SAMPLE, confirmed=True), DAY)
+            m.remember(personal, dict(SAMPLE, base=1, value="second version", confirmed=True), DAY)
+            self.assertEqual(personal["cases"], {})
+            self.assertEqual(m.impact(personal, "stage.probe"), [])
+
+    def test_the_skill_asks_for_itself_and_edits_nothing(self):
+        head = (Path(m.__file__).parent/"skills/omokage/SKILL.md").read_text(encoding="utf-8").split("---")[1]
+        for line in ("disable-model-invocation: true", "disallowed-tools: Edit Write NotebookEdit"):
+            self.assertIn(line, head.splitlines())
+
     def test_separate_domains_and_read_only_restore(self):
         with m.vault("p1", self.secret, True) as personal:
             m.remember(personal, dict(SAMPLE, value="personal-only", confirmed=True), DAY)
