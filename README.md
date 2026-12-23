@@ -44,7 +44,7 @@ TASK
 
 Kurama 1.2.0 checks the packet without your passphrase. The Shogun planner reads this packet during planning, before you approve the plan. Kurama keeps the file path and the digest, not the packet. Keep the file outside the project and leave it in place until the run ends. The approval key covers the packet. After approval, Kurama prints one check line per packet, and `kurama status ID` prints them again. Copy each line as shown into a private terminal with the Omokage environment active. Kurama reads the saved answer. See [project memory in Kurama](https://github.com/killabayte/kurama#project-memory).
 
-In the Omokage checkout, run `python3 install.py` to link the optional `/omokage` skill into Claude Code. `python3 install.py --uninstall` removes the link. The CLI works without the skill. The installer grants no vault access.
+In the Omokage checkout, run `python3 install.py` to link the optional `/omokage` skill into Claude Code. `python3 install.py --uninstall` removes the link. The CLI works without the skill. The installer grants no vault access. The skill denies Claude the `Edit`, `Write` and `NotebookEdit` tools for the turn that starts with `/omokage`, because every private write belongs to you. Shell and read access stay, so the ban alone does not enforce that boundary.
 
 ## How it works
 
@@ -97,7 +97,7 @@ Omit `--project` for the personal store. It is independent of the project workfl
 
 - `init` creates a scope. `remember` takes `key`, `value`, `source`, optional `confirmed` (default false) and optional `expires`.
 - `recall` takes `query`. Every search term must occur in the key or value. A newer unconfirmed revision hides the previous one.
-- `history` takes `key`. `impact` takes `key` and lists the case IDs and pinned versions that reference the fact. Neither action changes a case.
+- `history` takes `key`. `impact` takes `key` and lists the case IDs and pinned versions that reference the fact. Neither action changes a case. `impact` shows only the references that the store already holds. No action of this CLI writes a case, so a store that only this CLI wrote gives an empty list, and an empty list does not show that nothing depends on the fact.
 
 ## Settings and storage
 
