@@ -272,7 +272,7 @@ def main():
     import argparse
     os.umask(0o077)
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--version", action="version", version="Omokage 1.0.0")
+    p.add_argument("--version", action="version", version="Omokage 1.0.1")
     p.add_argument("scope", help="opaque local scope identifier")
     p.add_argument("--project", action="store_true", help="use the independent project store")
     common = ("init", "history")
