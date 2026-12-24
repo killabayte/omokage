@@ -1,3 +1,12 @@
+# Omokage 1.0.1 · 2026-12-24
+
+The CLI, the stores and the record formats did not change. A store of 1.0.0 needs no step, and the packet that Kurama takes is the same.
+
+- `/omokage` denies `Edit`, `Write` and `NotebookEdit` from its invocation to the end of that turn: every private write belongs to you. Shell and read access stay, so the denial alone does not enforce that boundary.
+- The README and the skill say what `impact` can show: only the references that a store already holds. This CLI writes none, so in a store that only it wrote the list is empty. An empty list is no proof that nothing depends on a fact.
+- `omokage.py --version` prints 1.0.1.
+- This release goes with Kurama 1.7.0. To move an existing set, or to go back, follow [Kurama's upgrade guide](https://github.com/killabayte/kurama/blob/v1.7.0/docs/upgrade.md).
+
 # Omokage 1.0.0 · 2026-12-19
 
 Omokage is now a member of the family. Kurama 1.2.0 can take its context packets.
